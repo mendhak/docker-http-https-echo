@@ -21,8 +21,8 @@
     "concat-stream": "^2.0.0",
     "cookie-parser": "^1.4.6",
     "express": "^5.3.0",
-    "express-prom-bundle": "^8.0.0",
-    "http2-express": "^1.1.1",
+    "express-prom-bundle": "^9.0.0",
+    "http2-express": "^1.1.2",
     "jsonwebtoken": "^9.0.0",
     "morgan": "^1.12.1"
   },
