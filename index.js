@@ -1,4 +1,5 @@
 const os = require('os');
+const forge = require('node-forge');
 const jwt = require('jsonwebtoken');
 const http2express = require('http2-express');
 const httpolyglot = require('@httptoolkit/httpolyglot');
@@ -18,7 +19,8 @@ const {
   PROMETHEUS_WITH_STATUS = 'true',
   PROMETHEUS_METRIC_TYPE = 'summary',
   MAX_HEADER_SIZE = 1048576,
-  ADDITIONAL_TRUSTED_PROXIES
+  ADDITIONAL_TRUSTED_PROXIES,
+  HTTPS_GENERATE_CERT_SANS
 } = process.env
 
 const maxHeaderSize = parseInt(MAX_HEADER_SIZE, 10) || 1048576;
@@ -235,11 +237,77 @@ var httpServer = httpolyglot.createServer({
   http2: {}  // Enable HTTP/2 in polyglot library, but note, it doesn't support max header size. 
 }, app).listen(process.env.HTTP_PORT || 8080);
 
-let tlsOpts = {
-  key: require('fs').readFileSync(process.env.HTTPS_KEY_FILE || 'testpk.pem'),
-  cert: require('fs').readFileSync(process.env.HTTPS_CERT_FILE || 'fullchain.pem'),
-  ALPNProtocols: [ 'h2', 'http/1.1'],
-};
+//Generates an in-memory self-signed cert. Obviously, not meant for persistent use. 
+function generateSelfSignedCertificate(sans) {
+  const keys = forge.pki.rsa.generateKeyPair(2048);
+  const cert = forge.pki.createCertificate();
+  cert.publicKey = keys.publicKey;
+  cert.serialNumber = (Math.floor(Math.random() * 2 ** 32) + 1).toString(16);
+
+  cert.validity.notBefore = new Date();
+  cert.validity.notAfter = new Date(cert.validity.notBefore.getTime() + 365 * 24 * 60 * 60 * 1000);
+
+
+  // Although CN is deprecated these days, keeping it for backward compatibility. I think we're not supposed to be adding IP addresses to CN so filtering it out here. 
+  const isIPv4 = (value) => /^(\d{1,3}\.){3}\d{1,3}$/.test(value);
+  const isIPv6 = (value) => value.includes(':');
+  const dnsNames = sans.filter(s => !isIPv4(s) && !isIPv6(s)); 
+  const commonName = dnsNames[0] || 'localhost';
+  const certAttributes = [{ shortName: 'CN', value: commonName }, { shortName: 'O', value: 'http-https-echo' } ];
+
+  cert.setSubject(certAttributes);
+  cert.setIssuer(certAttributes);
+
+  const altNames = [];
+  for (const san of sans) {
+    if (isIPv4(san) || isIPv6(san)) {
+      altNames.push({ type: 7, ip: san }); // 2 = DNS, 7 = IP Address 
+    } else {
+      altNames.push({ type: 2, value: san });
+    }
+  }
+
+  cert.setExtensions([
+    { name: 'basicConstraints', cA: true },
+    { name: 'subjectAltName', altNames }
+  ]);
+
+  cert.sign(keys.privateKey, forge.md.sha256.create());
+
+  // let fingerprint;
+  // try {
+  //   const der = forge.asn1.toDer(forge.pki.certificateToAsn1(cert)).getBytes();
+  //   fingerprint = forge.md.sha256.create().update(der).digest().toHex().match(/../g).join(':');
+  // } catch (error) {
+  //   console.warn('Could not compute certificate fingerprint', error);
+  // }
+  // console.debug(`Generated a self-signed HTTPS certificate for CN '${commonName}' with SANs: ${sans.join(', ')}`);
+  // console.debug(`Certificate SHA256 fingerprint: ${fingerprint}`);
+  
+
+  return {
+    keyPem: forge.pki.privateKeyToPem(keys.privateKey),
+    certPem: forge.pki.certificateToPem(cert),
+  };
+}
+
+let tlsOpts;
+if (HTTPS_GENERATE_CERT_SANS) {
+  const certificateSANs = HTTPS_GENERATE_CERT_SANS.split(',').map(s => s.trim()).filter(Boolean);
+  const generated = generateSelfSignedCertificate(certificateSANs);
+  tlsOpts = {
+    key: generated.keyPem,
+    cert: generated.certPem,
+    ALPNProtocols: [ 'h2', 'http/1.1'],
+  };
+
+} else {
+  tlsOpts = {
+    key: require('fs').readFileSync(process.env.HTTPS_KEY_FILE || 'testpk.pem'),
+    cert: require('fs').readFileSync(process.env.HTTPS_CERT_FILE || 'fullchain.pem'),
+    ALPNProtocols: [ 'h2', 'http/1.1'],
+  };
+}
 
 //Whether to enable the client certificate feature
 if(process.env.MTLS_ENABLE){

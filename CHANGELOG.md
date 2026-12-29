@@ -1,3 +1,7 @@
+## Version `44` - 2026-12-29
+* `HTTPS_GENERATE_CERT_SANS` environment variable, a list of comma separated DNS, IPs. Generates self signed certificate in memory. Takes precedence over `HTTPS_CERT_FILE` and `HTTPS_KEY_FILE`.
+* Added `node-forge` dependency for certificate generation
+
 ## Version `43` - 2026-10-24
 * Rebuild to address [Node October security releases](https://nodejs.org/en/blog/vulnerability/october-2026-security-releases)
 * Used this opportunity to update to Node 26

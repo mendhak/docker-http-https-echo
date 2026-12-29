@@ -19,6 +19,7 @@ This image is executed as non root by default and is fully compliant with Kubern
 - [Basic Usage](#basic-usage)
 - [Choose your ports](#choose-your-ports)
 - [Use your own certificates](#use-your-own-certificates)
+- [Generate certificates at runtime](#generate-certificates-at-runtime)
 - [Trust additional proxy IPs](#trust-additional-proxy-ips)
 - [Decode JWT header](#decode-jwt-header)
 - [HTTP/1 and HTTP/2](#http1-and-http2)
@@ -96,6 +97,18 @@ You can use volume mounting to substitute the certificate and private key with y
             - /etc/ssl/private/ssl-cert-snakeoil.key:/app/testpk.pem
 
 You can use the environment variables `HTTPS_CERT_FILE` and `HTTPS_KEY_FILE` to define the location of existing certificate and private key inside container.
+
+
+## Generate certificates at runtime
+
+You can let the script generate a self-signed certificate for your own hostnames or IP addresses at runtime. Set the `HTTPS_GENERATE_CERT_SANS` environment variable to a comma-separated list of DNS names, wildcard DNS names, or IP addresses. 
+
+    docker run -e HTTPS_GENERATE_CERT_SANS="my.local,*.test.local,192.168.50.108" -p 8080:8080 -p 8443:8443 --rm -t mendhak/http-https-echo
+
+Then inspect it:
+
+    openssl s_client -connect localhost:8443 <<< "Q" | openssl x509 -text -noout
+
 
 
 ## Trust additional proxy IPs
