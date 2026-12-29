@@ -791,7 +791,7 @@ wait_for_ready
 
 CERT_INFO="$(echo | openssl s_client -connect localhost:8443 2>/dev/null | openssl x509 -noout -subject -ext subjectAltName)"
 
-if [[ "${CERT_INFO}" == *"CN = runtime.example.net"* ]] && \
+if [[ "${CERT_INFO}" =~ CN[[:space:]]*=[[:space:]]*runtime\.example\.net ]] && \
     [[ "${CERT_INFO}" == *"DNS:runtime.example.net"* ]] && \
     [[ "${CERT_INFO}" == *"IP Address:192.168.50.108"* ]] && \
     [[ "${CERT_INFO}" == *"IP Address:DEAD:BEEF:0:0:0:0:0:1"* ]]; then
@@ -822,7 +822,7 @@ wait_for_ready
 
 CERT_INFO="$(echo | openssl s_client -connect localhost:8443 2>/dev/null | openssl x509 -noout -subject -ext subjectAltName)"
 
-if [[ "${CERT_INFO}" == *"CN = localhost"* ]] && \
+if [[ "${CERT_INFO}" =~ CN[[:space:]]*=[[:space:]]*localhost ]] && \
     [[ "${CERT_INFO}" == *"IP Address:192.168.50.108"* ]]; then
     passed "IP-only SAN list generates cert with IP SAN and localhost CN fallback"
 else
