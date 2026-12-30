@@ -1,4 +1,4 @@
-## Version `44` - 2026-12-29
+## Version `45` - 2026-12-29
 * `HTTPS_GENERATE_CERT_SANS` environment variable, a list of comma separated DNS, IPs. Generates self signed certificate in memory. Takes precedence over `HTTPS_CERT_FILE` and `HTTPS_KEY_FILE`.
 * Added `node-forge` dependency for certificate generation
 
