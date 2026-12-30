@@ -785,4 +785,54 @@ fi
 message " Stop containers "
 stop_and_remove
 
+message " Check runtime certificate generation with HTTPS_GENERATE_CERT_SANS "
+docker run -d --rm --name http-echo-tests -e HTTPS_GENERATE_CERT_SANS="runtime.example.net,192.168.50.108,dead:beef::1" -p 8080:8080 -p 8443:8443 -t mendhak/http-https-echo:testing
+wait_for_ready
+
+CERT_INFO="$(echo | openssl s_client -connect localhost:8443 2>/dev/null | openssl x509 -noout -subject -ext subjectAltName)"
+
+if [[ "${CERT_INFO}" =~ CN[[:space:]]*=[[:space:]]*runtime\.example\.net ]] && \
+    [[ "${CERT_INFO}" == *"DNS:runtime.example.net"* ]] && \
+    [[ "${CERT_INFO}" == *"IP Address:192.168.50.108"* ]] && \
+    [[ "${CERT_INFO}" == *"IP Address:DEAD:BEEF:0:0:0:0:0:1"* ]]; then
+    passed "Generated certificate contains the requested SANs and CN"
+else
+    failed "Generated certificate SAN/CN test failed"
+    echo "${CERT_INFO}"
+    exit 1
+fi
+
+CURL_VERBOSE_OUTPUT="$(curl -Ikv https://localhost:8443/hello-world 2>&1)"
+if [[ "${CURL_VERBOSE_OUTPUT}" == *"subject: CN=runtime.example.net"* ]] && \
+    [[ "${CURL_VERBOSE_OUTPUT}" == *"O=http-https-echo"* ]] && \
+    [[ "${CURL_VERBOSE_OUTPUT}" == *"HTTP/2 200"* ]]; then
+    passed "Curl sees the generated certificate subject"
+else
+    failed "Curl request against generated certificate failed"
+    echo "${CURL_VERBOSE_OUTPUT}"
+    exit 1
+fi
+
+message " Stop containers "
+stop_and_remove
+
+message " Check runtime certificate generation with only IP address SANs "
+docker run -d --rm --name http-echo-tests -e HTTPS_GENERATE_CERT_SANS="192.168.50.108" -p 8080:8080 -p 8443:8443 -t mendhak/http-https-echo:testing
+wait_for_ready
+
+CERT_INFO="$(echo | openssl s_client -connect localhost:8443 2>/dev/null | openssl x509 -noout -subject -ext subjectAltName)"
+
+if [[ "${CERT_INFO}" =~ CN[[:space:]]*=[[:space:]]*localhost ]] && \
+    [[ "${CERT_INFO}" == *"IP Address:192.168.50.108"* ]]; then
+    passed "IP-only SAN list generates cert with IP SAN and localhost CN fallback"
+else
+    failed "IP-only SAN test failed"
+    echo "${CERT_INFO}"
+    exit 1
+fi
+
+
+message " Stop containers "
+stop_and_remove
+
 message "DONE"
